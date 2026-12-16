@@ -757,6 +757,13 @@ for row in "${sync_services[@]}"; do
 
   apply_schema_patches "$namespace" "$deployment" "$service" "$source_image"
 
+  # Drop GHCR pull secrets — this project deploys via local containerd import.
+  if "${kube[@]}" get deployment "$deployment" -n "$namespace" \
+    -o jsonpath='{.spec.template.spec.imagePullSecrets}' | grep -q .; then
+    "${kube[@]}" patch deployment "$deployment" -n "$namespace" --type=json \
+      -p='[{"op":"remove","path":"/spec/template/spec/imagePullSecrets"}]' >/dev/null || true
+  fi
+
   # hostPort workloads cannot use maxSurge on a single pinned node.
   "${kube[@]}" patch deployment "$deployment" -n "$namespace" --type merge \
     -p '{"spec":{"strategy":{"type":"Recreate","rollingUpdate":null}}}' >/dev/null
